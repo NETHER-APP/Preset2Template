@@ -47,7 +47,7 @@
     const countNested=list=>list.reduce((sum,l)=>sum+(l.embeddedScene?l.embeddedScene.layers.length+countNested(l.embeddedScene.layers):0),0);
     const nestedLayers=countNested(layers);
     const uniqueEffects=[...new Set(effectNames)];
-    return {projectName:root.getAttribute("title")||sourceName.replace(/\.xml$/i,""),width,height,fps,totalMs,layers,media,embeddedScenes,nestedLayers,audioTracks,bookmarks,keyframes:keyframes.length,effectNames,uniqueEffects,elementCount:all.length,background:hexColor(root.getAttribute("bgcolor")||"#FF000000")};
+    return {projectName:root.getAttribute("title")||sourceName.replace(/\.xml$/i,""),width,height,fps,totalMs,compositionUnits:num(root.getAttribute("totalTime"),totalMs),layers,media,embeddedScenes,nestedLayers,audioTracks,bookmarks,keyframes:keyframes.length,effectNames,uniqueEffects,elementCount:all.length,background:hexColor(root.getAttribute("bgcolor")||"#FF000000")};
   }
   function showError(m){$("errorBox").textContent=m;$("errorBox").classList.remove("hidden");}
   function clearError(){$("errorBox").classList.add("hidden");$("errorBox").textContent="";}
@@ -80,10 +80,12 @@
   function syncAudio(){
     if(!audioPreview||!parsed||!parsed.audioTracks?.length)return;
     const track=parsed.audioTracks[audioTrackIndex];if(!track)return;
-    const span=Math.max(1,track.end-track.start),inside=playhead>=track.start&&playhead<=track.end;
-    const progress=Math.max(0,Math.min(1,(playhead-track.start)/span));
-    const duration=Number.isFinite(audioPreview.duration)?audioPreview.duration:0;
-    if(duration>0){const target=progress*duration;if(Math.abs(audioPreview.currentTime-target)>.22)audioPreview.currentTime=Math.min(duration,target);}
+    const position=(playhead/Math.max(1,parsed.totalMs))*parsed.compositionUnits;
+    const span=Math.max(1,track.end-track.start),inside=position>=track.start&&position<=track.end;
+    const progress=Math.max(0,Math.min(1,(position-track.start)/span));
+    const inSeconds=track.inTime/1000,outSeconds=track.outTime>0?track.outTime/1000:(Number.isFinite(audioPreview.duration)?audioPreview.duration:0);
+    const sourceSpan=Math.max(0,outSeconds-inSeconds),target=inSeconds+progress*sourceSpan;
+    if(Number.isFinite(audioPreview.duration)&&audioPreview.duration>0&&Math.abs(audioPreview.currentTime-target)>.22)audioPreview.currentTime=Math.min(audioPreview.duration,Math.max(0,target));
     const raw=track.gain?valueAt(track.gain,progress):1;audioPreview.volume=Math.max(0,Math.min(1,num(raw,1)));
     if(playing&&inside&&audioPreview.paused)audioPreview.play().catch(()=>{});
     if((!playing||!inside)&&!audioPreview.paused)audioPreview.pause();
