@@ -53,7 +53,13 @@
   function clearError(){$("errorBox").classList.add("hidden");$("errorBox").textContent="";}
   function clearMediaAssets(){for(const url of assetUrls.values())URL.revokeObjectURL(url);for(const url of videoUrls.values())URL.revokeObjectURL(url);videoUrls.clear();videoElements.clear();assetUrls.clear();assetImages.clear();if(audioPreview){audioPreview.pause();audioPreview.removeAttribute("src");audioPreview.load();audioPreview=null;}if(audioUrl){URL.revokeObjectURL(audioUrl);audioUrl=null;}$("mediaAssets")?.replaceChildren();}
   function loadFile(file){clearError();if(!file)return;if(!/\.xml$/i.test(file.name)&&!["text/xml","application/xml"].includes(file.type))return showError("Pilih file XML Alight Motion.");if(file.size>MAX_BYTES)return showError("Ukuran file melewati batas 5 MB.");if(!file.size)return showError("File kosong.");clearMediaAssets();const r=new FileReader();r.onload=()=>{sourceText=String(r.result||"");sourceName=file.name;parsed=null;$("fileName").textContent=file.name;$("fileSize").textContent=(file.size/1024).toFixed(1)+" KB";$("fileRow").classList.remove("hidden");$("dropTitle").textContent="File siap dianalisis";$("dropHint").textContent="Tekan Analyze untuk membuka XML Player";analyze.disabled=false;$("results").classList.add("hidden");$("playerSection").classList.add("hidden");};r.onerror=()=>showError("Gagal membaca file.");r.readAsText(file);}
-  input.addEventListener("change",()=>loadFile(input.files[0]));
+  $("chooseFile").addEventListener("click",()=>{clearError();input.click();});
+  input.addEventListener("change",()=>{
+    const file=input.files && input.files.length ? input.files[0] : null;
+    if(!file){showError("File belum diterima browser. Coba pilih ulang.");return;}
+    loadFile(file);
+    input.value="";
+  });
   $("removeFile").addEventListener("click",()=>{stopPlayback();clearMediaAssets();input.value="";sourceText="";sourceName="";parsed=null;analyze.disabled=true;$("fileRow").classList.add("hidden");$("dropTitle").textContent="Drop XML file here";$("dropHint").textContent="atau tap untuk pilih file dari perangkat";$("results").classList.add("hidden");$("playerSection").classList.add("hidden");clearError();});
   ["dragenter","dragover"].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.add("dragover");}));["dragleave","drop"].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.remove("dragover");}));drop.addEventListener("drop",e=>loadFile(e.dataTransfer.files[0]));
   function cubicBezier(x1,y1,x2,y2,x){let lo=0,hi=1,t=x;for(let i=0;i<8;i++){const mt=1-t,xx=3*mt*mt*t*x1+3*mt*t*t*x2+t*t*t;if(xx<x)lo=t;else hi=t;t=(lo+hi)/2;}const mt=1-t;return 3*mt*mt*t*y1+3*mt*t*t*y2+t*t*t;}
