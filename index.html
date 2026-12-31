@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101114">
+  <meta name="description" content="Convert Alight Motion XML presets into an experimental CapCut draft format.">
+  <title>Preset2Template — From presets to editable templates</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="ambient ambient-a"></div><div class="ambient ambient-b"></div>
+  <header class="topbar">
+    <a class="brand" href="#" aria-label="Preset2Template home"><span class="brand-mark">P<span>2</span></span><span>Preset<span class="muted">2</span>Template</span></a>
+    <a class="github-link" href="https://github.com/NETHER-APP/Preset2Template" target="_blank" rel="noreferrer">GitHub <span aria-hidden="true">↗</span></a>
+  </header>
+  <main>
+    <section class="hero">
+      <div class="eyebrow"><span class="pulse"></span> XML CONVERTER · ANDROID FIRST</div>
+      <h1>From presets to<br><span class="gradient-text">editable templates.</span></h1>
+      <p class="hero-copy">Bawa struktur preset Alight Motion ke format draft CapCut eksperimental. File diproses langsung di browser.</p>
+    </section>
+    <section class="workspace" aria-label="XML converter">
+      <div class="workspace-head"><div><span class="step">01</span><div><h2>Import preset</h2><p>Alight Motion project / preset XML</p></div></div><span class="limit">MAX 5 MB</span></div>
+      <label class="dropzone" id="dropzone" for="fileInput">
+        <input id="fileInput" type="file" accept=".xml,text/xml,application/xml">
+        <span class="upload-icon">↑</span><strong id="dropTitle">Drop XML file here</strong><span id="dropHint">atau tap untuk pilih file dari perangkat</span>
+        <span class="file-types">XML · maksimal 5 MB</span>
+      </label>
+      <div class="file-row hidden" id="fileRow"><span class="file-icon">XML</span><div class="file-meta"><strong id="fileName">preset.xml</strong><span id="fileSize">0 KB</span></div><button class="text-button" id="removeFile" type="button">Hapus</button></div>
+      <div class="actions"><button class="primary-button" id="analyzeBtn" type="button" disabled>Analyze preset <span>→</span></button><span class="privacy"><span>◈</span> Diproses lokal · tidak di-upload</span></div>
+      <div class="error hidden" id="errorBox" role="alert"></div>
+    </section>
+    <section class="results hidden" id="results" aria-live="polite">
+      <div class="section-heading"><div><span class="step">02</span><h2>Compatibility report</h2></div><span class="status" id="statusLabel">ANALYZED</span></div>
+      <div class="stats">
+        <article class="stat"><span>Layers</span><strong id="layerCount">0</strong></article>
+        <article class="stat"><span>Keyframes</span><strong id="keyCount">0</strong></article>
+        <article class="stat"><span>Effects</span><strong id="effectCount">0</strong></article>
+      </div>
+      <div class="report-card"><h3>Detected structure</h3><div id="structureList" class="report-list"></div></div>
+      <div class="report-card"><div class="report-title"><h3>Conversion notes</h3><span class="experimental">EXPERIMENTAL</span></div><div id="notesList" class="notes-list"></div></div>
+      <div class="export-card"><div><span class="step">03</span><h2>Export draft</h2><p>JSON draft awal dengan mapping properti yang dikenali. Belum dijamin bisa langsung di-import oleh semua versi CapCut Android.</p></div><button class="primary-button" id="exportBtn" type="button">Export JSON <span>↓</span></button></div>
+    </section>
+    <section class="how"><span class="eyebrow">HOW IT WORKS</span><div class="how-grid"><div><b>01 / Parse</b><p>Baca layer, properti, keyframe, dan efek dari XML.</p></div><div><b>02 / Map</b><p>Petakan properti umum ke struktur draft CapCut.</p></div><div><b>03 / Export</b><p>Unduh hasil dan cek kompatibilitas sebelum dipakai.</p></div></div></section>
+    <footer><span>Preset2Template <span class="muted">·</span> Built for creators.</span><span>v0.1.0 · Experimental</span></footer>
+  </main>
+  <script src="./app.js"></script>
+</body>
+</html>
