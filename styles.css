@@ -24,3 +24,6 @@
 .audio-asset input{max-width:100%;font-size:12px;color:var(--muted)}
 .audio-asset .media-asset-state{display:block}
 
+
+.primary-button.is-disabled{opacity:.35;cursor:not-allowed;filter:saturate(.5)}
+.primary-button.is-disabled:active{transform:none}
