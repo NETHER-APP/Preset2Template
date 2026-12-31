@@ -42,7 +42,7 @@
         <input class="timeline" id="timeline" type="range" min="0" max="1000" value="0" aria-label="Playback timeline">
         <div class="player-controls"><button class="player-icon-btn" id="restartBtn" type="button" aria-label="Restart">↺</button><button class="play-btn" id="playBtn" type="button" aria-label="Play">▶</button><button class="player-icon-btn" id="loopBtn" type="button" aria-pressed="true">↻ Loop</button><label class="fps-control">FPS <select id="previewFps"><option>15</option><option>24</option><option selected>30</option><option>60</option></select></label></div>
       </div>
-      <div class="player-footnote">Preview eksperimental · shape, text, transform, opacity, dan keyframe dasar. Media dan efek proprietary belum dirender.</div>
+      <div class="media-assets" id="mediaAssets" aria-live="polite"></div><div class="player-footnote">Preview eksperimental · shape, text, transform, opacity, keyframe, dan gambar lokal yang dipasangkan. Video dan efek proprietary belum dirender.</div>
       <div class="layer-inspector"><div class="inspector-head"><strong>Layers</strong><span id="playerLayerCount">0</span></div><div id="layerList" class="layer-list"></div></div>
     </section>
     <section class="results hidden" id="results" aria-live="polite">
