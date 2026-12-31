@@ -31,6 +31,20 @@
       <div class="actions"><button class="primary-button" id="analyzeBtn" type="button" disabled>Analyze preset <span>→</span></button><span class="privacy"><span>◈</span> Diproses lokal · tidak di-upload</span></div>
       <div class="error hidden" id="errorBox" role="alert"></div>
     </section>
+
+    <section class="player-section hidden" id="playerSection" aria-label="Alight Motion XML player">
+      <div class="section-heading"><div><span class="step">LIVE PREVIEW</span><h2>XML Player</h2></div><span class="status" id="playerStatus">READY</span></div>
+      <div class="player-shell">
+        <div class="player-stage-wrap">
+          <div class="player-stage" id="playerStage"><canvas id="previewCanvas" aria-label="Preset animation preview"></canvas><div class="player-empty hidden" id="playerEmpty">Tidak ada elemen visual yang bisa dipreview.</div></div>
+        </div>
+        <div class="player-meta"><span id="canvasLabel">1080 × 1920</span><span id="timeLabel">00:00.00 / 00:00.00</span></div>
+        <input class="timeline" id="timeline" type="range" min="0" max="1000" value="0" aria-label="Playback timeline">
+        <div class="player-controls"><button class="player-icon-btn" id="restartBtn" type="button" aria-label="Restart">↺</button><button class="play-btn" id="playBtn" type="button" aria-label="Play">▶</button><button class="player-icon-btn" id="loopBtn" type="button" aria-pressed="true">↻ Loop</button><label class="fps-control">FPS <select id="previewFps"><option>15</option><option>24</option><option selected>30</option><option>60</option></select></label></div>
+      </div>
+      <div class="player-footnote">Preview eksperimental · shape, text, transform, opacity, dan keyframe dasar. Media dan efek proprietary belum dirender.</div>
+      <div class="layer-inspector"><div class="inspector-head"><strong>Layers</strong><span id="playerLayerCount">0</span></div><div id="layerList" class="layer-list"></div></div>
+    </section>
     <section class="results hidden" id="results" aria-live="polite">
       <div class="section-heading"><div><span class="step">02</span><h2>Compatibility report</h2></div><span class="status" id="statusLabel">ANALYZED</span></div>
       <div class="stats">
