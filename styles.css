@@ -25,5 +25,3 @@
 .audio-asset .media-asset-state{display:block}
 
 
-.primary-button.is-disabled{opacity:.35;cursor:not-allowed;filter:saturate(.5)}
-.primary-button.is-disabled:active{transform:none}
