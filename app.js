@@ -4,7 +4,8 @@
   const input=$("fileInput"), drop=$("dropzone"), analyze=$("analyzeBtn");
   const knownProps=["position","scale","rotation","opacity","alpha","anchor","volume"];
   let sourceText="",sourceName="",parsed=null,raf=0,lastStamp=0,playhead=0,playing=false,loop=true;
-  const assetImages=new Map(),assetUrls=new Map();\n  let audioPreview=null,audioUrl=null,audioTrackIndex=0;
+  const assetImages=new Map(),assetUrls=new Map();
+  let audioPreview=null,audioUrl=null,audioTrackIndex=0;
   const num=(v,d=0)=>{const n=Number.parseFloat(v);return Number.isFinite(n)?n:d};
   const attr=(n,names)=>{for(const k of names){const v=n?.getAttribute?.(k);if(v!==null&&v!==undefined&&v!=="")return v;}return null;};
   const children=(n,tag)=>[...(n?.children||[])].filter(x=>!tag||x.localName===tag);
