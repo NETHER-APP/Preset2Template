@@ -16,3 +16,10 @@
 .media-asset-state{font-size:11px;color:var(--muted);white-space:nowrap}
 .media-asset-state.ready{color:#78d6a1}
 @media(max-width:520px){.media-asset-row{align-items:flex-start;flex-direction:column}.media-asset-row input{max-width:100%;width:100%}}
+
+
+.audio-asset{display:grid;gap:9px;padding:13px 0 15px;border-bottom:1px solid var(--line);margin-bottom:12px}
+.audio-asset h3{margin:0;font-size:13px;font-weight:650}
+.audio-meta{margin:0;color:var(--muted);font-size:11px;overflow-wrap:anywhere}
+.audio-asset input{max-width:100%;font-size:12px;color:var(--muted)}
+.audio-asset .media-asset-state{display:block}
