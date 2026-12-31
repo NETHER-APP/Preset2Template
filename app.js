@@ -24,14 +24,14 @@
     }
     function parseLayers(scene){
       return children(scene).filter(n=>allowed.has(n.localName)).map((n,i)=>{
-        const start=num(n.getAttribute("startTime")),end=num(n.getAttribute("endTime"),num(scene.getAttribute("totalTime"),totalMs*1000)/1000),type=n.localName;
+        const start=num(n.getAttribute("startTime")),end=num(n.getAttribute("endTime"),num(scene.getAttribute("totalTime"),totalMs)),type=n.localName;
         const fill=children(n,"fillColor")[0],grad=children(n,"gradient")[0],path=children(n,"path")[0];
         const content=children(n,"content")[0]?.textContent||"";
         const propertyNodes=children(n,"property"),propertyData=propertyNodes.map(parseProperty),props={};
         propertyData.forEach(p=>props[p.name]=p.value);
         const effects=children(n,"effect").map(e=>({id:e.getAttribute("id")||"effect",hidden:e.getAttribute("hidden")==="true",locallyApplied:e.getAttribute("locallyApplied")==="true",properties:children(e,"property").map(parseProperty)}));
         const childScene=type==="embedScene"?children(n,"scene")[0]:null;
-        const embeddedScene=childScene?{title:childScene.getAttribute("title")||n.getAttribute("label")||"Embedded scene",width:Math.max(1,num(childScene.getAttribute("width"),width)),height:Math.max(1,num(childScene.getAttribute("height"),height)),fps:num(childScene.getAttribute("fps"),fps),totalMs:Math.max(1,num(childScene.getAttribute("totalTime"),1000)/1000),layers:parseLayers(childScene)}:null;
+        const embeddedScene=childScene?{title:childScene.getAttribute("title")||n.getAttribute("label")||"Embedded scene",width:Math.max(1,num(childScene.getAttribute("width"),width)),height:Math.max(1,num(childScene.getAttribute("height"),height)),fps:num(childScene.getAttribute("fps"),fps),totalMs:Math.max(1,num(childScene.getAttribute("totalTime"),1000)),layers:parseLayers(childScene)}:null;
         return {id:n.getAttribute("id")||String(i),type,label:n.getAttribute("label")||type+" "+(i+1),start,end,duration:Math.max(0,end-start),shape:n.getAttribute("s")||"",fillType:n.getAttribute("fillType")||"",fillImage:n.getAttribute("fillImage")||"",mediaFillMode:n.getAttribute("mediaFillMode")||"",fillColor:fill?.getAttribute("value")||"",gradient:grad?{type:grad.getAttribute("type"),startColor:grad.getAttribute("startColor"),endColor:grad.getAttribute("endColor"),start:grad.getAttribute("start"),end:grad.getAttribute("end")}:null,text:content,font:n.getAttribute("font")||"sans-serif",fontSize:num(n.getAttribute("size"),48),align:n.getAttribute("align")||"center",path:path?.getAttribute("d")||"",props,propertyData,transform:parseTransform(n),effects,embeddedScene,blending:n.getAttribute("blending")||"normal",speed:num(n.getAttribute("speed"),1)};
       });
     }
