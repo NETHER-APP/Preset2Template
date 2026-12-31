@@ -24,5 +24,5 @@
 .audio-asset input{max-width:100%;font-size:12px;color:var(--muted)}
 .audio-asset .media-asset-state{display:block}
 
-.choose-file-button{border:1px solid #a98bff77;border-radius:8px;background:#a98bff18;color:#d5caff;padding:10px 18px;font:600 12px/1.2 inherit;cursor:pointer;margin-top:5px}
+.choose-file-button{border:1px solid #a98bff77;border-radius:8px;background:#a98bff18;color:#d5caff;padding:10px 18px;font:inherit;font-size:12px;font-weight:600;cursor:pointer;margin-top:5px}
 .choose-file-button:active{transform:scale(.98)}
