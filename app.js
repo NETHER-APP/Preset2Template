@@ -61,14 +61,24 @@
   function prop(layer,name,t,defaults){const a=layer.transform[name],raw=valueAt(a,t);return parseVec(raw,defaults);}
   function colorFor(layer){const c=hexColor(layer.fillColor,"#ffffff");return typeof c==="object"?c.color:c;}
   function colorAlpha(layer){const c=hexColor(layer.fillColor,"#ffffff");return typeof c==="object"?c.alpha:1;}
-  function drawLayer(ctx,l,time,scene){if(time<l.start||time>l.end||l.type==="media"||l.type==="drawing"||l.type==="camera"||l.type==="null"||l.type==="embed")return;const local=(time-l.start)/Math.max(1,l.duration);const loc=prop(l,"location",local,[scene.width/2,scene.height/2]),scale=prop(l,"scale",local,[1,1]),rot=prop(l,"rotation",local,[0])[0],opacity=prop(l,"opacity",local,[1])[0];ctx.save();ctx.globalAlpha=Math.max(0,Math.min(1,opacity))*colorAlpha(l);ctx.translate(loc[0],loc[1]);ctx.rotate(rot*Math.PI/180);ctx.scale(scale[0],scale[1]);ctx.fillStyle=colorFor(l);
+  function blendMode(mode){const key=String(mode||"normal").toLowerCase().replace(/[ _-]/g,"");const map={normal:"source-over",screen:"screen",multiply:"multiply",overlay:"overlay",darken:"darken",lighten:"lighten",add:"lighter",linearadd:"lighter",colordodge:"color-dodge",colorburn:"color-burn",softlight:"soft-light",hardlight:"hard-light",difference:"difference",exclusion:"exclusion"};return map[key]||"source-over";}
+  function cssColor(value,fallback="#ffffff"){const c=hexColor(value,fallback);if(typeof c==="object"){const n=parseInt(c.color.slice(1),16);return "rgba("+((n>>16)&255)+","+((n>>8)&255)+","+(n&255)+","+c.alpha+")";}return c;}
+  function paintFor(layer,ctx){
+    if(!layer.gradient)return colorFor(layer);
+    const size=parseVec(layer.props.size,[100,100]),a=parseVec(layer.gradient.start,[0,0]),b=parseVec(layer.gradient.end,[1,1]);
+    const x1=(a[0]>.0&&a[0]<=1?a[0]*size[0]-size[0]/2:a[0]),y1=(a[1]>.0&&a[1]<=1?a[1]*size[1]-size[1]/2:a[1]);
+    const x2=(b[0]>.0&&b[0]<=1?b[0]*size[0]-size[0]/2:b[0]),y2=(b[1]>.0&&b[1]<=1?b[1]*size[1]-size[1]/2:b[1]);
+    let g;if(String(layer.gradient.type).toLowerCase()==="radial"){const r=Math.max(1,Math.hypot(x2-x1,y2-y1));g=ctx.createRadialGradient(x1,y1,0,x1,y1,r);}else g=ctx.createLinearGradient(x1,y1,x2,y2);
+    g.addColorStop(0,cssColor(layer.gradient.startColor));g.addColorStop(1,cssColor(layer.gradient.endColor));return g;
+  }
+  function drawLayer(ctx,l,time,scene){if(time<l.start||time>l.end||l.type==="media"||l.type==="drawing"||l.type==="camera"||l.type==="null"||l.type==="embed")return;const local=(time-l.start)/Math.max(1,l.duration);const loc=prop(l,"location",local,[scene.width/2,scene.height/2]),scale=prop(l,"scale",local,[1,1]),rot=prop(l,"rotation",local,[0])[0],opacity=prop(l,"opacity",local,[1])[0];ctx.save();ctx.globalCompositeOperation=blendMode(l.blending);ctx.globalAlpha=Math.max(0,Math.min(1,opacity))*colorAlpha(l);ctx.translate(loc[0],loc[1]);ctx.rotate(rot*Math.PI/180);ctx.scale(scale[0],scale[1]);ctx.fillStyle=paintFor(l,ctx);
     if(l.type==="embedScene"&&l.embeddedScene){
       const child=l.embeddedScene,ratio=Math.max(0,Math.min(1,(time-l.start)/Math.max(1,l.duration))),childTime=ratio*child.totalMs;
       ctx.save();ctx.scale(scene.width/child.width,scene.height/child.height);
       child.layers.forEach(nested=>drawLayer(ctx,nested,childTime,child));ctx.restore();
     }
-    else if(l.type==="text"){ctx.fillStyle=colorFor(l);ctx.textAlign=["left","right","center"].includes(l.align)?l.align:"center";ctx.textBaseline="middle";ctx.font=Math.max(1,l.fontSize)+"px "+(l.font.includes("name=")?(new URLSearchParams(l.font.split("?")[1]).get("name")||"sans-serif"):l.font);const maxW=num(l.props.wrapWidth,scene.width*.9);const words=l.text.split(/\s+/);let lines=[],line="";for(const w of words){const test=line?line+" "+w:w;if(ctx.measureText(test).width>maxW&&line){lines.push(line);line=w;}else line=test;}if(line)lines.push(line);const lh=l.fontSize*1.2;lines.forEach((s,i)=>ctx.fillText(s,0,(i-(lines.length-1)/2)*lh));}
-    else if(l.type==="color"){ctx.fillStyle=colorFor(l);ctx.fillRect(-scene.width/2,-scene.height/2,scene.width,scene.height);}
+    else if(l.type==="text"){ctx.fillStyle=paintFor(l,ctx);ctx.textAlign=["left","right","center"].includes(l.align)?l.align:"center";ctx.textBaseline="middle";ctx.font=Math.max(1,l.fontSize)+"px "+(l.font.includes("name=")?(new URLSearchParams(l.font.split("?")[1]).get("name")||"sans-serif"):l.font);const maxW=num(l.props.wrapWidth,scene.width*.9);const words=l.text.split(/\s+/);let lines=[],line="";for(const w of words){const test=line?line+" "+w:w;if(ctx.measureText(test).width>maxW&&line){lines.push(line);line=w;}else line=test;}if(line)lines.push(line);const lh=l.fontSize*1.2;lines.forEach((s,i)=>ctx.fillText(s,0,(i-(lines.length-1)/2)*lh));}
+    else if(l.type==="color"){ctx.fillStyle=paintFor(l,ctx);ctx.fillRect(-scene.width/2,-scene.height/2,scene.width,scene.height);}
     else if(l.type==="shape"&&l.fillVideo){
       const video=videoElements.get(l.fillVideo),sz=parseVec(l.props.size,[video?.videoWidth||100,video?.videoHeight||100]),w=Math.max(1,sz[0]),h=Math.max(1,sz[1]);
       const position=(time/Math.max(1,scene.totalMs))*(scene.compositionUnits||scene.totalMs),inside=position>=l.start&&position<=l.end,progress=Math.max(0,Math.min(1,(position-l.start)/Math.max(1,l.duration)));
