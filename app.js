@@ -3,7 +3,8 @@
   const MAX_BYTES = 5 * 1024 * 1024, $ = id => document.getElementById(id);
   const input=$("fileInput"), drop=$("dropzone"), analyze=$("analyzeBtn");
   const knownProps=["position","scale","rotation","opacity","alpha","anchor","volume"];
-  let sourceText="",sourceName="",parsed=null,raf=0,lastStamp=0,playhead=0,playing=false,loop=true;\n  const assetImages=new Map(),assetUrls=new Map();
+  let sourceText="",sourceName="",parsed=null,raf=0,lastStamp=0,playhead=0,playing=false,loop=true;
+  const assetImages=new Map(),assetUrls=new Map();
   const num=(v,d=0)=>{const n=Number.parseFloat(v);return Number.isFinite(n)?n:d};
   const attr=(n,names)=>{for(const k of names){const v=n?.getAttribute?.(k);if(v!==null&&v!==undefined&&v!=="")return v;}return null;};
   const children=(n,tag)=>[...(n?.children||[])].filter(x=>!tag||x.localName===tag);
@@ -49,7 +50,8 @@
   }
   function showError(m){$("errorBox").textContent=m;$("errorBox").classList.remove("hidden");}
   function clearError(){$("errorBox").classList.add("hidden");$("errorBox").textContent="";}
-  function clearMediaAssets(){for(const url of assetUrls.values())URL.revokeObjectURL(url);assetUrls.clear();assetImages.clear();$("mediaAssets")?.replaceChildren();}\n  function loadFile(file){clearError();if(!file)return;if(!/\.xml$/i.test(file.name)&&!["text/xml","application/xml"].includes(file.type))return showError("Pilih file XML Alight Motion.");if(file.size>MAX_BYTES)return showError("Ukuran file melewati batas 5 MB.");if(!file.size)return showError("File kosong.");clearMediaAssets();const r=new FileReader();r.onload=()=>{sourceText=String(r.result||"");sourceName=file.name;parsed=null;$("fileName").textContent=file.name;$("fileSize").textContent=(file.size/1024).toFixed(1)+" KB";$("fileRow").classList.remove("hidden");$("dropTitle").textContent="File siap dianalisis";$("dropHint").textContent="Tekan Analyze untuk membuka XML Player";analyze.disabled=false;$("results").classList.add("hidden");$("playerSection").classList.add("hidden");};r.onerror=()=>showError("Gagal membaca file.");r.readAsText(file);}
+  function clearMediaAssets(){for(const url of assetUrls.values())URL.revokeObjectURL(url);assetUrls.clear();assetImages.clear();$("mediaAssets")?.replaceChildren();}
+  function loadFile(file){clearError();if(!file)return;if(!/\.xml$/i.test(file.name)&&!["text/xml","application/xml"].includes(file.type))return showError("Pilih file XML Alight Motion.");if(file.size>MAX_BYTES)return showError("Ukuran file melewati batas 5 MB.");if(!file.size)return showError("File kosong.");clearMediaAssets();const r=new FileReader();r.onload=()=>{sourceText=String(r.result||"");sourceName=file.name;parsed=null;$("fileName").textContent=file.name;$("fileSize").textContent=(file.size/1024).toFixed(1)+" KB";$("fileRow").classList.remove("hidden");$("dropTitle").textContent="File siap dianalisis";$("dropHint").textContent="Tekan Analyze untuk membuka XML Player";analyze.disabled=false;$("results").classList.add("hidden");$("playerSection").classList.add("hidden");};r.onerror=()=>showError("Gagal membaca file.");r.readAsText(file);}
   input.addEventListener("change",()=>loadFile(input.files[0]));
   $("removeFile").addEventListener("click",()=>{stopPlayback();clearMediaAssets();input.value="";sourceText="";sourceName="";parsed=null;analyze.disabled=true;$("fileRow").classList.add("hidden");$("dropTitle").textContent="Drop XML file here";$("dropHint").textContent="atau tap untuk pilih file dari perangkat";$("results").classList.add("hidden");$("playerSection").classList.add("hidden");clearError();});
   ["dragenter","dragover"].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.add("dragover");}));["dragleave","drop"].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.remove("dragover");}));drop.addEventListener("drop",e=>loadFile(e.dataTransfer.files[0]));
