@@ -17,7 +17,7 @@
     const doc=new DOMParser().parseFromString(xml,"application/xml");if(doc.querySelector("parsererror"))throw Error("XML tidak valid atau file terpotong.");
     const root=doc.documentElement;if(root.localName!=="scene")throw Error("Root XML bukan <scene>. Player ini membutuhkan format project Alight Motion.");
     const width=Math.max(1,num(root.getAttribute("width"),1080)),height=Math.max(1,num(root.getAttribute("height"),1920));
-    const fps=Math.max(1,num(root.getAttribute("fps"),30)),totalMs=Math.max(1,num(root.getAttribute("totalTime"),0)/1000,
+    const fps=Math.max(1,num(root.getAttribute("fps"),30)),totalMs=Math.max(1,num(root.getAttribute("totalTime"),0),
       ...children(root).map(n=>num(n.getAttribute("endTime"))));
     const allowed=new Set(["shape","text","media","group","drawing","color","null","camera","embed","embedScene"]);
     function parseProperty(p){
@@ -26,14 +26,14 @@
     }
     function parseLayers(scene){
       return children(scene).filter(n=>allowed.has(n.localName)).map((n,i)=>{
-        const start=num(n.getAttribute("startTime"))/1000,end=num(n.getAttribute("endTime"),num(scene.getAttribute("totalTime"),totalMs*1000))/1000,type=n.localName;
+        const start=num(n.getAttribute("startTime")),end=num(n.getAttribute("endTime"),num(scene.getAttribute("totalTime"),totalMs)),type=n.localName;
         const fill=children(n,"fillColor")[0],grad=children(n,"gradient")[0],path=children(n,"path")[0];
         const content=children(n,"content")[0]?.textContent||"";
         const propertyNodes=children(n,"property"),propertyData=propertyNodes.map(parseProperty),props={};
         propertyData.forEach(p=>props[p.name]=p.value);
         const effects=children(n,"effect").map(e=>({id:e.getAttribute("id")||"effect",hidden:e.getAttribute("hidden")==="true",locallyApplied:e.getAttribute("locallyApplied")==="true",properties:children(e,"property").map(parseProperty)}));
         const childScene=type==="embedScene"?children(n,"scene")[0]:null;
-        const embeddedScene=childScene?{title:childScene.getAttribute("title")||n.getAttribute("label")||"Embedded scene",width:Math.max(1,num(childScene.getAttribute("width"),width)),height:Math.max(1,num(childScene.getAttribute("height"),height)),fps:num(childScene.getAttribute("fps"),fps),totalMs:Math.max(1,num(childScene.getAttribute("totalTime"),1000)/1000),compositionUnits:Math.max(1,num(childScene.getAttribute("totalTime"),1000)/1000),layers:parseLayers(childScene)}:null;
+        const embeddedScene=childScene?{title:childScene.getAttribute("title")||n.getAttribute("label")||"Embedded scene",width:Math.max(1,num(childScene.getAttribute("width"),width)),height:Math.max(1,num(childScene.getAttribute("height"),height)),fps:num(childScene.getAttribute("fps"),fps),totalMs:Math.max(1,num(childScene.getAttribute("totalTime"),1000)),compositionUnits:Math.max(1,num(childScene.getAttribute("totalTime"),1000)),layers:parseLayers(childScene)}:null;
         return {id:n.getAttribute("id")||String(i),type,label:n.getAttribute("label")||type+" "+(i+1),start,end,duration:Math.max(0,end-start),shape:n.getAttribute("s")||"",fillType:n.getAttribute("fillType")||"",fillImage:n.getAttribute("fillImage")||"",fillVideo:n.getAttribute("fillVideo")||"",outTime:num(n.getAttribute("outTime")),mediaFillMode:n.getAttribute("mediaFillMode")||"",fillColor:fill?.getAttribute("value")||"",gradient:grad?{type:grad.getAttribute("type"),startColor:grad.getAttribute("startColor"),endColor:grad.getAttribute("endColor"),start:grad.getAttribute("start"),end:grad.getAttribute("end")}:null,text:content,font:n.getAttribute("font")||"sans-serif",fontSize:num(n.getAttribute("size"),48),align:n.getAttribute("align")||"center",path:path?.getAttribute("d")||"",props,propertyData,transform:parseTransform(n),effects,embeddedScene,blending:n.getAttribute("blending")||"normal",speed:num(n.getAttribute("speed"),1)};
       });
     }
@@ -47,7 +47,7 @@
     const countNested=list=>list.reduce((sum,l)=>sum+(l.embeddedScene?l.embeddedScene.layers.length+countNested(l.embeddedScene.layers):0),0);
     const nestedLayers=countNested(layers);
     const uniqueEffects=[...new Set(effectNames)];
-    return {projectName:root.getAttribute("title")||sourceName.replace(/\.xml$/i,""),width,height,fps,totalMs,compositionUnits:num(root.getAttribute("totalTime"),totalMs*1000)/1000,layers,media,embeddedScenes,nestedLayers,audioTracks,bookmarks,keyframes:keyframes.length,effectNames,uniqueEffects,elementCount:all.length,background:hexColor(root.getAttribute("bgcolor")||"#FF000000")};
+    return {projectName:root.getAttribute("title")||sourceName.replace(/\.xml$/i,""),width,height,fps,totalMs,compositionUnits:num(root.getAttribute("totalTime"),totalMs),layers,media,embeddedScenes,nestedLayers,audioTracks,bookmarks,keyframes:keyframes.length,effectNames,uniqueEffects,elementCount:all.length,background:hexColor(root.getAttribute("bgcolor")||"#FF000000")};
   }
   function showError(m){$("errorBox").textContent=m;$("errorBox").classList.remove("hidden");}
   function clearError(){$("errorBox").classList.add("hidden");$("errorBox").textContent="";}
@@ -101,7 +101,7 @@
   function syncAudio(){
     if(!audioPreview||!parsed||!parsed.audioTracks?.length)return;
     const track=parsed.audioTracks[audioTrackIndex];if(!track)return;
-    const position=(playhead/Math.max(1,parsed.totalMs))*parsed.compositionUnits*1000;
+    const position=(playhead/Math.max(1,parsed.totalMs))*parsed.compositionUnits;
     const span=Math.max(1,track.end-track.start),inside=position>=track.start&&position<=track.end;
     const progress=Math.max(0,Math.min(1,(position-track.start)/span));
     const inSeconds=track.inTime/1000,outSeconds=track.outTime>0?track.outTime/1000:(Number.isFinite(audioPreview.duration)?audioPreview.duration:0);
