@@ -1,144 +1,59 @@
 (() => {
   "use strict";
-  const MAX_BYTES = 5 * 1024 * 1024;
-  const $ = (id) => document.getElementById(id);
-  const input = $("fileInput"), drop = $("dropzone"), analyze = $("analyzeBtn");
-  let sourceText = "", sourceName = "", parsed = null;
-
-  const knownProps = ["position", "scale", "rotation", "opacity", "alpha", "anchor", "volume"];
-  const attr = (node, names) => {
-    for (const name of names) {
-      const value = node.getAttribute(name);
-      if (value !== null && value !== "") return value;
-    }
-    return null;
-  };
-  const num = (value, fallback = 0) => {
-    const n = Number.parseFloat(value);
-    return Number.isFinite(n) ? n : fallback;
-  };
-  const safeText = (value) => String(value ?? "").replace(/[<>]/g, "");
-
-  function parseXml(xml) {
-    const doc = new DOMParser().parseFromString(xml, "application/xml");
-    if (doc.querySelector("parsererror")) throw new Error("XML tidak valid atau file terpotong.");
-    const all = [...doc.getElementsByTagName("*")];
-    const layerNodes = all.filter(n => /layer|track|clip/i.test(n.localName) && !/layers|tracks|clips/i.test(n.localName));
-    const keyNodes = all.filter(n => /keyframe|kf$/i.test(n.localName));
-    const effectNodes = all.filter(n => /effect|filter/i.test(n.localName) && !/effects|filters/i.test(n.localName));
-    const layers = layerNodes.map((node, index) => {
-      const name = attr(node, ["name", "title", "label"]) || node.localName + " " + (index + 1);
-      const type = attr(node, ["type", "kind", "layerType"]) || node.localName;
-      const duration = num(attr(node, ["duration", "length", "end"]), 0);
-      const start = num(attr(node, ["start", "startTime", "in"]), 0);
-      const children = [...node.getElementsByTagName("*")];
-      const props = {};
-      for (const child of children) {
-        const propName = (attr(child, ["name", "property", "type"]) || child.localName).toLowerCase();
-        if (knownProps.some(p => propName.includes(p))) {
-          const value = attr(child, ["value", "val", "v"]);
-          if (value !== null) props[propName] = value;
-        }
-      }
-      return { id: attr(node, ["id", "uuid"]) || "layer-" + index, name, type, start, duration, props };
+  const MAX_BYTES = 5 * 1024 * 1024, $ = id => document.getElementById(id);
+  const input=$("fileInput"), drop=$("dropzone"), analyze=$("analyzeBtn");
+  const knownProps=["position","scale","rotation","opacity","alpha","anchor","volume"];
+  let sourceText="",sourceName="",parsed=null,raf=0,lastStamp=0,playhead=0,playing=false,loop=true;
+  const num=(v,d=0)=>{const n=Number.parseFloat(v);return Number.isFinite(n)?n:d};
+  const attr=(n,names)=>{for(const k of names){const v=n?.getAttribute?.(k);if(v!==null&&v!==undefined&&v!=="")return v;}return null;};
+  const children=(n,tag)=>[...(n?.children||[])].filter(x=>!tag||x.localName===tag);
+  const parseVec=(v,defaults=[0,0])=>{if(!v)return defaults;const a=String(v).split(/[ ,]+/).map(Number);return a.length>=2&&a.every(Number.isFinite)?a:defaults;};
+  const hexColor=(s,fallback="#ffffff")=>{if(!s)return fallback;let v=String(s).trim();if(/^#[0-9a-f]{8}$/i.test(v)){const a=parseInt(v.slice(1,3),16)/255;return {color:"#"+v.slice(3),alpha:a};}if(/^#[0-9a-f]{6}$/i.test(v))return v;return fallback;};
+  function parseAnimated(node,def){if(!node)return {base:def,keys:[]};const keys=children(node,"kf").map(k=>({t:num(k.getAttribute("t")),v:k.getAttribute("v"),e:k.getAttribute("e")||"linear"})).sort((a,b)=>a.t-b.t);return {base:attr(node,["value"])??def,keys};}
+  function parseTransform(layer){const tr=children(layer,"transform")[0];return {location:parseAnimated(children(tr,"location")[0],"540,960"),scale:parseAnimated(children(tr,"scale")[0],"1,1"),rotation:parseAnimated(children(tr,"rotation")[0],"0"),opacity:parseAnimated(children(tr,"opacity")[0],"1"),anchor:parseAnimated(children(tr,"anchor")[0],"0,0")};}
+  function parseScene(xml){
+    const doc=new DOMParser().parseFromString(xml,"application/xml");if(doc.querySelector("parsererror"))throw Error("XML tidak valid atau file terpotong.");
+    const root=doc.documentElement;if(root.localName!=="scene")throw Error("Root XML bukan <scene>. Player ini membutuhkan format project Alight Motion.");
+    const width=Math.max(1,num(root.getAttribute("width"),1080)),height=Math.max(1,num(root.getAttribute("height"),1920));
+    const fps=Math.max(1,num(root.getAttribute("fps"),30)),totalMs=Math.max(1,num(root.getAttribute("totalTime"),0)/1000,
+      ...children(root).map(n=>num(n.getAttribute("endTime"))));
+    const allowed=new Set(["shape","text","media","group","drawing","color","null","camera","embed"]);
+    const layers=children(root).filter(n=>allowed.has(n.localName)).map((n,i)=>{
+      const start=num(n.getAttribute("startTime")),end=num(n.getAttribute("endTime"),totalMs),type=n.localName;
+      const fill=children(n,"fillColor")[0],grad=children(n,"gradient")[0],path=children(n,"path")[0];
+      const content=children(n,"content")[0]?.textContent||"";
+      const props={};children(n,"property").forEach(p=>props[p.getAttribute("name")||""]=p.getAttribute("value")||p.textContent||"");
+      const effects=children(n,"effect").map(e=>e.getAttribute("id")||"effect");
+      return {id:n.getAttribute("id")||String(i),type,label:n.getAttribute("label")||type+" "+(i+1),start,end,duration:Math.max(0,end-start),shape:n.getAttribute("s")||"",fillType:n.getAttribute("fillType")||"",fillColor:fill?.getAttribute("value")||"",gradient:grad?{type:grad.getAttribute("type"),startColor:grad.getAttribute("startColor"),endColor:grad.getAttribute("endColor"),start:grad.getAttribute("start"),end:grad.getAttribute("end")}:null,text:content,font:n.getAttribute("font")||"sans-serif",fontSize:num(n.getAttribute("size"),48),align:n.getAttribute("align")||"center",path:path?.getAttribute("d")||"",props,transform:parseTransform(n),effects};
     });
-    const propertyCounts = Object.fromEntries(knownProps.map(p => [p, all.filter(n => {
-      const name = (attr(n, ["name", "property", "type"]) || n.localName).toLowerCase();
-      return name === p || name.includes(p);
-    }).length]));
-    const effectNames = effectNodes.map((node, i) => attr(node, ["name", "type", "id"]) || node.localName + " " + (i + 1));
-    const root = doc.documentElement;
-    return {
-      projectName: attr(root, ["name", "title"]) || sourceName.replace(/\.xml$/i, ""),
-      width: num(attr(root, ["width", "w"]), 1080),
-      height: num(attr(root, ["height", "h"]), 1920),
-      fps: num(attr(root, ["fps", "frameRate"]), 30),
-      layers, keyframes: keyNodes.length, effectNames, propertyCounts,
-      elementCount: all.length
-    };
+    const all=[...doc.getElementsByTagName("*")],keyframes=all.filter(n=>n.localName==="kf");
+    const effectNames=all.filter(n=>n.localName==="effect").map(n=>n.getAttribute("id")||"unknown");
+    return {projectName:root.getAttribute("title")||sourceName.replace(/\.xml$/i,""),width,height,fps,totalMs,layers,keyframes:keyframes.length,effectNames,elementCount:all.length,background:hexColor(root.getAttribute("bgcolor")||"#FF000000")};
   }
-
-  function showError(message) { $("errorBox").textContent = message; $("errorBox").classList.remove("hidden"); }
-  function clearError() { $("errorBox").classList.add("hidden"); $("errorBox").textContent = ""; }
-  function loadFile(file) {
-    clearError();
-    if (!file) return;
-    if (!/\.xml$/i.test(file.name) && file.type !== "text/xml" && file.type !== "application/xml") return showError("Pilih file XML Alight Motion.");
-    if (file.size > MAX_BYTES) return showError("Ukuran file melewati batas 5 MB.");
-    if (!file.size) return showError("File kosong.");
-    const reader = new FileReader();
-    reader.onload = () => {
-      sourceText = String(reader.result || ""); sourceName = file.name; parsed = null;
-      $("fileName").textContent = file.name;
-      $("fileSize").textContent = (file.size / 1024).toFixed(1) + " KB";
-      $("fileRow").classList.remove("hidden"); $("dropTitle").textContent = "File siap dianalisis";
-      $("dropHint").textContent = "Pilih Analyze preset untuk membaca struktur XML";
-      analyze.disabled = false; $("results").classList.add("hidden");
-    };
-    reader.onerror = () => showError("Gagal membaca file dari perangkat.");
-    reader.readAsText(file);
-  }
-  input.addEventListener("change", () => loadFile(input.files[0]));
-  $("removeFile").addEventListener("click", () => {
-    input.value = ""; sourceText = ""; sourceName = ""; parsed = null; analyze.disabled = true;
-    $("fileRow").classList.add("hidden"); $("dropTitle").textContent = "Drop XML file here";
-    $("dropHint").textContent = "atau tap untuk pilih file dari perangkat"; $("results").classList.add("hidden"); clearError();
-  });
-  ["dragenter", "dragover"].forEach(type => drop.addEventListener(type, e => { e.preventDefault(); drop.classList.add("dragover"); }));
-  ["dragleave", "drop"].forEach(type => drop.addEventListener(type, e => { e.preventDefault(); drop.classList.remove("dragover"); }));
-  drop.addEventListener("drop", e => loadFile(e.dataTransfer.files[0]));
-
-  analyze.addEventListener("click", () => {
-    clearError();
-    try {
-      parsed = parseXml(sourceText);
-      $("layerCount").textContent = parsed.layers.length;
-      $("keyCount").textContent = parsed.keyframes;
-      $("effectCount").textContent = parsed.effectNames.length;
-      const structure = [
-        ["Project", parsed.projectName], ["Canvas", parsed.width + " × " + parsed.height],
-        ["Frame rate", parsed.fps + " fps"], ["XML elements", parsed.elementCount]
-      ];
-      $("structureList").innerHTML = structure.map(([k,v]) => '<div class="report-item"><span>' + safeText(k) + '</span><span>' + safeText(v) + '</span></div>').join("");
-      const notes = [];
-      notes.push(parsed.layers.length ? parsed.layers.length + " layer/track node terdeteksi. Nama dan properti dasar disertakan dalam hasil." : "Tidak ditemukan node layer dengan pola nama umum. Struktur XML mungkin memakai schema berbeda.");
-      notes.push(parsed.keyframes ? parsed.keyframes + " node keyframe terdeteksi. Nilai dan easing belum dipetakan penuh karena format AM dapat berbeda antarversi." : "Tidak ada node keyframe yang dikenali.");
-      notes.push(parsed.effectNames.length ? "Efek terdeteksi: " + parsed.effectNames.slice(0, 8).join(", ") + (parsed.effectNames.length > 8 ? "…" : "") + ". Efek ini dicatat, bukan direplikasi otomatis." : "Tidak ada efek yang dikenali.");
-      notes.push("Output saat ini adalah draft JSON eksperimental, bukan paket CapCut Android terverifikasi. Import langsung dan template sharing memerlukan pengujian pada versi CapCut target.");
-      $("notesList").innerHTML = notes.map(n => '<div class="note">' + safeText(n) + '</div>').join("");
-      $("statusLabel").textContent = "ANALYZED";
-      $("results").classList.remove("hidden");
-      $("results").scrollIntoView({behavior:"smooth", block:"start"});
-    } catch (error) { showError(error.message || "Gagal menganalisis XML."); }
-  });
-
-  function makeDraft(data) {
-    const now = Date.now();
-    const durationUs = Math.max(1, ...data.layers.map(l => Math.round((l.start + l.duration) * 1000000)));
-    const tracks = data.layers.map((layer, i) => ({
-      id: "p2t_track_" + i, type: "video", attribute: 0, flag: 0,
-      segments: [{
-        id: "p2t_segment_" + i, material_id: "", source_timerange: { start: 0, duration: Math.round(layer.duration * 1000000) },
-        target_timerange: { start: Math.round(layer.start * 1000000), duration: Math.round(layer.duration * 1000000) },
-        extra_material_refs: [], render_index: i, p2t_source: { name: layer.name, type: layer.type, properties: layer.props }
-      }]
-    }));
-    return {
-      draft_version: "0.1.0-experimental",
-      disclaimer: "Unofficial experimental interchange JSON. Not verified as an importable CapCut Android draft.",
-      id: "p2t_" + now, name: data.projectName,
-      duration: durationUs, fps: data.fps,
-      canvas_config: { width: data.width, height: data.height, ratio: data.width / data.height },
-      tracks, materials: { videos: [], audios: [], texts: [], effects: [] },
-      source: { application: "Alight Motion XML", file: sourceName, detected_keyframes: data.keyframes, detected_effects: data.effectNames },
-      conversion: { mapped_properties: knownProps.filter(p => data.propertyCounts[p] > 0), unsupported_effects: data.effectNames, notes: "Layer metadata only. Media assets, exact easing, masks, transitions, and effect rendering are not yet converted." }
-    };
-  }
-  $("exportBtn").addEventListener("click", () => {
-    if (!parsed) return;
-    const blob = new Blob([JSON.stringify(makeDraft(parsed), null, 2)], {type:"application/json"});
-    const url = URL.createObjectURL(blob), a = document.createElement("a");
-    a.href = url; a.download = sourceName.replace(/\.xml$/i, "") + ".capcut-experimental.json";
-    document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
-  });
+  function showError(m){$("errorBox").textContent=m;$("errorBox").classList.remove("hidden");}
+  function clearError(){$("errorBox").classList.add("hidden");$("errorBox").textContent="";}
+  function loadFile(file){clearError();if(!file)return;if(!/\.xml$/i.test(file.name)&&!["text/xml","application/xml"].includes(file.type))return showError("Pilih file XML Alight Motion.");if(file.size>MAX_BYTES)return showError("Ukuran file melewati batas 5 MB.");if(!file.size)return showError("File kosong.");const r=new FileReader();r.onload=()=>{sourceText=String(r.result||"");sourceName=file.name;parsed=null;$("fileName").textContent=file.name;$("fileSize").textContent=(file.size/1024).toFixed(1)+" KB";$("fileRow").classList.remove("hidden");$("dropTitle").textContent="File siap dianalisis";$("dropHint").textContent="Tekan Analyze untuk membuka XML Player";analyze.disabled=false;$("results").classList.add("hidden");$("playerSection").classList.add("hidden");};r.onerror=()=>showError("Gagal membaca file.");r.readAsText(file);}
+  input.addEventListener("change",()=>loadFile(input.files[0]));
+  $("removeFile").addEventListener("click",()=>{stopPlayback();input.value="";sourceText="";sourceName="";parsed=null;analyze.disabled=true;$("fileRow").classList.add("hidden");$("dropTitle").textContent="Drop XML file here";$("dropHint").textContent="atau tap untuk pilih file dari perangkat";$("results").classList.add("hidden");$("playerSection").classList.add("hidden");clearError();});
+  ["dragenter","dragover"].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.add("dragover");}));["dragleave","drop"].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.remove("dragover");}));drop.addEventListener("drop",e=>loadFile(e.dataTransfer.files[0]));
+  function cubicBezier(x1,y1,x2,y2,x){let lo=0,hi=1,t=x;for(let i=0;i<8;i++){const mt=1-t,xx=3*mt*mt*t*x1+3*mt*t*t*x2+t*t*t;if(xx<x)lo=t;else hi=t;t=(lo+hi)/2;}const mt=1-t;return 3*mt*mt*t*y1+3*mt*t*t*y2+t*t*t;}
+  function valueAt(anim,localT){if(!anim.keys.length)return anim.base;const keys=anim.keys;if(localT<=keys[0].t)return keys[0].v;if(localT>=keys[keys.length-1].t)return keys[keys.length-1].v;let a=keys[0],b=keys[1];for(let i=0;i<keys.length-1;i++){if(localT>=keys[i].t&&localT<=keys[i+1].t){a=keys[i];b=keys[i+1];break;}}let p=(localT-a.t)/Math.max(.000001,b.t-a.t);const m=(a.e||"").match(/cubicBezier\s+([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)/);if(m)p=cubicBezier(...m.slice(1).map(Number),p);const av=parseVec(a.v,[num(a.v)]),bv=parseVec(b.v,[num(b.v)]);return av.map((v,i)=>v+( (bv[i]??v)-v)*p).join(",");}
+  function prop(layer,name,t,defaults){const a=layer.transform[name],raw=valueAt(a,t);return parseVec(raw,defaults);}
+  function colorFor(layer){const c=hexColor(layer.fillColor,"#ffffff");return typeof c==="object"?c.color:c;}
+  function drawLayer(ctx,l,time,scene){if(time<l.start||time>l.end||l.type==="media"||l.type==="drawing"||l.type==="camera"||l.type==="null"||l.type==="embed")return;const local=(time-l.start)/Math.max(1,l.duration);const loc=prop(l,"location",local,[scene.width/2,scene.height/2]),scale=prop(l,"scale",local,[1,1]),rot=prop(l,"rotation",local,[0])[0],opacity=prop(l,"opacity",local,[1])[0];ctx.save();ctx.globalAlpha=Math.max(0,Math.min(1,opacity));ctx.translate(loc[0],loc[1]);ctx.rotate(rot*Math.PI/180);ctx.scale(scale[0],scale[1]);ctx.fillStyle=colorFor(l);
+    if(l.type==="text"){ctx.fillStyle=colorFor(l);ctx.textAlign=["left","right","center"].includes(l.align)?l.align:"center";ctx.textBaseline="middle";ctx.font=Math.max(1,l.fontSize)+"px "+(l.font.includes("name=")?(new URLSearchParams(l.font.split("?")[1]).get("name")||"sans-serif"):l.font);const maxW=num(l.props.wrapWidth,scene.width*.9);const words=l.text.split(/\s+/);let lines=[],line="";for(const w of words){const test=line?line+" "+w:w;if(ctx.measureText(test).width>maxW&&line){lines.push(line);line=w;}else line=test;}if(line)lines.push(line);const lh=l.fontSize*1.2;lines.forEach((s,i)=>ctx.fillText(s,0,(i-(lines.length-1)/2)*lh));}
+    else if(l.type==="color"){ctx.fillStyle=colorFor(l);ctx.fillRect(-scene.width/2,-scene.height/2,scene.width,scene.height);}
+    else if(l.type==="shape"){const shape=l.shape.toLowerCase();if(l.path){try{ctx.fill(new Path2D(l.path));}catch{}}else if(shape.includes("circle")){const r=num(l.props.radius||l.props.outerRadius,100);ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.fill();}else if(shape.includes("star")){const points=Math.max(3,Math.min(40,Math.round(num(l.props.pointCount,5)))),outer=num(l.props.outerRadius,100),inner=num(l.props.innerRadius,outer*.5);ctx.beginPath();for(let i=0;i<points*2;i++){const a=-Math.PI/2+i*Math.PI/points,r=i%2?inner:outer,x=Math.cos(a)*r,y=Math.sin(a)*r;i?ctx.lineTo(x,y):ctx.moveTo(x,y);}ctx.closePath();ctx.fill();}else{const w=num(l.props.width||l.props.rectWidth,scene.width*.35),h=num(l.props.height||l.props.rectHeight,scene.height*.2);ctx.fillRect(-w/2,-h/2,w,h);}}
+    ctx.restore();}
+  function render(time){if(!parsed)return;const canvas=$("previewCanvas"),ctx=canvas.getContext("2d");if(!ctx)return;const dpr=Math.min(2,window.devicePixelRatio||1);if(canvas.width!==Math.round(parsed.width*dpr)||canvas.height!==Math.round(parsed.height*dpr)){canvas.width=Math.round(parsed.width*dpr);canvas.height=Math.round(parsed.height*dpr);}ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,parsed.width,parsed.height);ctx.fillStyle=typeof parsed.background==="object"?parsed.background.color:parsed.background;ctx.fillRect(0,0,parsed.width,parsed.height);parsed.layers.forEach(l=>drawLayer(ctx,l,time,parsed));}
+  function fmt(ms){const s=Math.max(0,ms)/1000;return String(Math.floor(s/60)).padStart(2,"0")+":"+String(Math.floor(s%60)).padStart(2,"0")+"."+String(Math.floor((s%1)*100)).padStart(2,"0");}
+  function updatePlayer(){if(!parsed)return;render(playhead);$("timeline").value=String(parsed.totalMs?playhead/parsed.totalMs*1000:0);$("timeLabel").textContent=fmt(playhead)+" / "+fmt(parsed.totalMs);$("playerStatus").textContent=playing?"PLAYING":"PAUSED";}
+  function frame(stamp){if(!playing)return;if(!lastStamp)lastStamp=stamp;const fps=Math.max(1,num($("previewFps").value,30)),step=1000/fps;if(stamp-lastStamp>=step){playhead+=Math.min(100,stamp-lastStamp);lastStamp=stamp;if(playhead>=parsed.totalMs){if(loop)playhead=0;else{playhead=parsed.totalMs;stopPlayback();}}updatePlayer();}raf=requestAnimationFrame(frame);}
+  function startPlayback(){if(!parsed||playing)return;playing=true;lastStamp=0;$("playBtn").textContent="Ⅱ";$("playBtn").setAttribute("aria-label","Pause");$("playerStatus").textContent="PLAYING";raf=requestAnimationFrame(frame);}
+  function stopPlayback(){playing=false;cancelAnimationFrame(raf);$("playBtn").textContent="▶";$("playBtn").setAttribute("aria-label","Play");if(parsed)$("playerStatus").textContent="PAUSED";}
+  $("playBtn").addEventListener("click",()=>playing?stopPlayback():startPlayback());$("restartBtn").addEventListener("click",()=>{playhead=0;updatePlayer();});$("loopBtn").addEventListener("click",()=>{loop=!loop;$("loopBtn").setAttribute("aria-pressed",String(loop));});$("timeline").addEventListener("input",e=>{playhead=parsed.totalMs*num(e.target.value)/1000;updatePlayer();});$("previewFps").addEventListener("change",()=>{lastStamp=0;});
+  function openPlayer(data){$("playerSection").classList.remove("hidden");const stage=$("playerStage");stage.style.aspectRatio=data.width+"/"+data.height;stage.style.maxWidth="min(100%, "+Math.min(420,560*data.width/data.height)+"px)";$("canvasLabel").textContent=data.width+" × "+data.height;$("playerLayerCount").textContent=data.layers.length;$("layerList").innerHTML=data.layers.map(l=>'<div class="layer-row"><i class="layer-dot"></i><strong>'+l.label.replace(/[<>]/g,"")+'</strong><span>'+l.type+'</span></div>').join("")||'<div class="layer-row">No renderable layers detected</div>';$("playerEmpty").classList.toggle("hidden",data.layers.some(l=>["shape","text","color"].includes(l.type)));$("previewFps").value=String([15,24,30,60].includes(data.fps)?data.fps:30);playhead=0;updatePlayer();}
+  analyze.addEventListener("click",()=>{clearError();try{parsed=parseScene(sourceText);$("layerCount").textContent=parsed.layers.length;$("keyCount").textContent=parsed.keyframes;$("effectCount").textContent=parsed.effectNames.length;const structure=[["Project",parsed.projectName],["Canvas",parsed.width+" × "+parsed.height],["Aspect ratio",(parsed.width/parsed.height).toFixed(3)],["Frame rate",parsed.fps+" fps"],["Duration",fmt(parsed.totalMs)],["XML elements",parsed.elementCount]];$("structureList").innerHTML=structure.map(([k,v])=>'<div class="report-item"><span>'+String(k).replace(/[<>]/g,"")+'</span><span>'+String(v).replace(/[<>]/g,"")+'</span></div>').join("");const notes=[];notes.push(parsed.layers.length+" layer dari scene XML dibaca.");notes.push(parsed.keyframes+" keyframe terdeteksi. Transform dasar dengan keyframe linear/cubicBezier diputar di player.");notes.push(parsed.effectNames.length?"Efek AM terdeteksi ("+parsed.effectNames.length+"), tetapi shader/effect proprietary belum dirender.":"Tidak ada efek yang terdeteksi.");notes.push("Media eksternal belum dimuat. Preview shape dasar, text, color, transform, opacity, dan beberapa keyframe tersedia.");$("notesList").innerHTML=notes.map(n=>'<div class="note">'+n.replace(/[<>]/g,"")+'</div>').join("");$("statusLabel").textContent="ANALYZED";$("results").classList.remove("hidden");openPlayer(parsed);$("playerSection").scrollIntoView({behavior:"smooth",block:"start"});}catch(e){showError(e.message||"Gagal membaca XML.");}});
+  function makeDraft(data){const durationUs=Math.max(1,Math.round(data.totalMs*1000));return {draft_version:"0.1.0-experimental",disclaimer:"Unofficial experimental interchange JSON. Not verified as an importable CapCut Android draft.",id:"p2t_"+Date.now(),name:data.projectName,duration:durationUs,fps:data.fps,canvas_config:{width:data.width,height:data.height,ratio:data.width/data.height},tracks:data.layers.map((l,i)=>({id:"p2t_track_"+i,type:"video",segments:[{id:"p2t_segment_"+i,material_id:"",target_timerange:{start:Math.round(l.start*1000),duration:Math.round(l.duration*1000)},source_timerange:{start:0,duration:Math.round(l.duration*1000)},extra_material_refs:[],render_index:i,p2t_source:{name:l.label,type:l.type,properties:l.props||{}}}]})),materials:{videos:[],audios:[],texts:[],effects:[]},source:{application:"Alight Motion XML",file:sourceName,detected_keyframes:data.keyframes,detected_effects:data.effectNames},conversion:{notes:"Experimental structure only. Verify in CapCut Android before relying on this file."}};}
+  $("exportBtn").addEventListener("click",()=>{if(!parsed)return;const blob=new Blob([JSON.stringify(makeDraft(parsed),null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=sourceName.replace(/\.xml$/i,"")+".capcut-experimental.json";document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);});
 })();
