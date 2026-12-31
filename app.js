@@ -47,7 +47,7 @@
     const countNested=list=>list.reduce((sum,l)=>sum+(l.embeddedScene?l.embeddedScene.layers.length+countNested(l.embeddedScene.layers):0),0);
     const nestedLayers=countNested(layers);
     const uniqueEffects=[...new Set(effectNames)];
-    return {projectName:root.getAttribute("title")||sourceName.replace(/\.xml$/i,""),width,height,fps,totalMs,layers,media,embeddedScenes,nestedLayers,keyframes:keyframes.length,effectNames,uniqueEffects,elementCount:all.length,background:hexColor(root.getAttribute("bgcolor")||"#FF000000")};
+    return {projectName:root.getAttribute("title")||sourceName.replace(/\.xml$/i,""),width,height,fps,totalMs,layers,media,embeddedScenes,nestedLayers,audioTracks,bookmarks,keyframes:keyframes.length,effectNames,uniqueEffects,elementCount:all.length,background:hexColor(root.getAttribute("bgcolor")||"#FF000000")};
   }
   function showError(m){$("errorBox").textContent=m;$("errorBox").classList.remove("hidden");}
   function clearError(){$("errorBox").classList.add("hidden");$("errorBox").textContent="";}
