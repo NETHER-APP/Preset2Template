@@ -22,11 +22,12 @@
     </section>
     <section class="workspace" aria-label="XML converter">
       <div class="workspace-head"><div><span class="step">01</span><div><h2>Import preset</h2><p>Alight Motion project / preset XML</p></div></div><span class="limit">MAX 5 MB</span></div>
-      <label class="dropzone" id="dropzone" for="fileInput">
-        <input id="fileInput" type="file" accept="*/*">
-        <span class="upload-icon">↑</span><strong id="dropTitle">Drop XML file here</strong><span id="dropHint">atau tap untuk pilih file dari perangkat</span>
+      <div class="dropzone" id="dropzone">
+        <input id="fileInput" class="file-input" type="file" accept="*/*" aria-label="Pilih file XML">
+        <span class="upload-icon">↑</span><strong id="dropTitle">Pilih preset XML</strong><span id="dropHint">Pilih file dari penyimpanan perangkat</span>
+        <button class="choose-file-button" id="chooseFile" type="button">Pilih file</button>
         <span class="file-types">XML · maksimal 5 MB</span>
-      </label>
+      </div>
       <div class="file-row hidden" id="fileRow"><span class="file-icon">XML</span><div class="file-meta"><strong id="fileName">preset.xml</strong><span id="fileSize">0 KB</span></div><button class="text-button" id="removeFile" type="button">Hapus</button></div>
       <div class="actions"><button class="primary-button" id="analyzeBtn" type="button" disabled>Analyze preset <span>→</span></button><span class="privacy"><span>◈</span> Diproses lokal · tidak di-upload</span></div>
       <div class="error hidden" id="errorBox" role="alert"></div>
